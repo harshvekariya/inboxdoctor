@@ -25,4 +25,7 @@ router.get('/:id/stats', MailboxController.getMailboxStats);
 // GET  /api/mailboxes/:id/warmup-report
 router.get('/:id/warmup-report', MailboxController.getWarmupReport);
 
+// POST /api/mailboxes/:id/send-direct
+router.post('/:id/send-direct', MailboxController.sendDirectEmail);
+
 export default router;

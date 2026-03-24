@@ -10,9 +10,10 @@ export const envSchema = z.object({
   BASE_URL: z.string().url('BASE_URL must be a valid HTTP address').optional(),
   JWT_SECRET: z.string().min(12, 'JWT_SECRET is critically short and poses a security risk'),
   JWT_EXPIRES_IN: z.string().optional(),
-  LLM_PROVIDER: z.enum(['openai']).optional(),
+  LLM_PROVIDER: z.enum(['openai', 'gemini']).optional(),
   DATA_STORE: z.enum(['json', 'memory']).optional(),
   OPENAI_API_KEY: z.string().optional(),
+  GEMINI_API_KEY: z.string().optional(),
 });
 
 export function validateEnv(envData: NodeJS.ProcessEnv): void {

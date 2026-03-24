@@ -39,7 +39,7 @@ export class JobQueue {
   /**
    * @param checkIntervalMs How often the worker polls the queue for pending jobs
    */
-  constructor(private checkIntervalMs = 60 * 1000) {}
+  constructor(private checkIntervalMs = 60 * 1000) { }
 
   /**
    * Register a processor function for a specific job type.
@@ -133,9 +133,10 @@ export class JobQueue {
   /**
    * Process pending jobs whose `nextRunAt` timestamp has passed.
    */
-  private async process(): Promise<void> {  
+  private async process(): Promise<void> {
     if (this.isProcessing) return;
     this.isProcessing = true;
+    console.log('--------process queue-----------', this.queue.length, this.queue.filter(el => el.state === 'pending' && el.nextRunAt <= Date.now()).length);
 
     try {
       const now = Date.now();
@@ -164,7 +165,7 @@ export class JobQueue {
           job.state = 'completed';
           job.updatedAt = Date.now();
           this.logToJob(job, `Completed successfully on attempt ${job.attempts}.`);
-          
+
           // Cleanup & Registration (Step 16)
           this.processedRegistry.add(job.id);
           this.queue = this.queue.filter(j => j.id !== job.id);
@@ -177,7 +178,7 @@ export class JobQueue {
           if (job.attempts >= job.maxAttempts) {
             this.markFailed(job);
             this.logToJob(job, `Max attempts (${job.maxAttempts}) reached. Job permanently failed.`);
-            
+
             // Cleanup & Registration (Step 16)
             this.processedRegistry.add(job.id);
             this.queue = this.queue.filter(j => j.id !== job.id);
@@ -194,6 +195,7 @@ export class JobQueue {
     } finally {
       this.isProcessing = false;
     }
+    console.log('--------process queue end-----------', this.queue.length, this.queue.filter(el => el.state === 'pending' && el.nextRunAt <= Date.now()).length);
   }
 
   private markFailed(job: Job): void {

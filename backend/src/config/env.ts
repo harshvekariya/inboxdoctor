@@ -41,8 +41,9 @@ export const config = {
     filePath: getEnv('DATA_FILE_PATH', './data/store.json'),
   },
   llm: {
-    provider: getEnv('LLM_PROVIDER', 'openai'),
+    provider: getEnv('LLM_PROVIDER', 'openai') as 'openai' | 'gemini',
     openaiApiKey: getEnv('OPENAI_API_KEY', ''),
+    geminiApiKey: getEnv('GEMINI_API_KEY', ''),
     model: getEnv('LLM_MODEL', 'gpt-4o-mini'),
   },
   warmup: {
@@ -93,12 +94,6 @@ export const config = {
       lastName: getEnv('MAIL_2_LAST_NAME', 'Two'),
       email: getEnv('MAIL_2_EMAIL', ''),
       password: getEnv('MAIL_2_PASSWORD', ''),
-    },
-    mail3: {
-      firstName: getEnv('MAIL_3_FIRST_NAME', 'Mail'),
-      lastName: getEnv('MAIL_3_LAST_NAME', 'Three'),
-      email: getEnv('MAIL_3_EMAIL', ''),
-      password: getEnv('MAIL_3_PASSWORD', ''),
     },
   },
   imap: {

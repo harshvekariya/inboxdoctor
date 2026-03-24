@@ -3,6 +3,7 @@ import path from 'path';
 import { config } from '../config/env';
 import { Mailbox, MailboxStatus, Provider } from '../models/mailbox.model';
 import { Job } from './jobQueue';
+import { runHealthCheck } from '../health/healthChecker';
 
 export interface DataStore {
   mailboxes: Mailbox[];
@@ -21,7 +22,7 @@ export const storeIndices = {
 export function rebuildIndices(): void {
   storeIndices.mailboxes.clear();
   memoryStore.mailboxes.forEach(m => storeIndices.mailboxes.set(m.id, m));
-  
+
   storeIndices.jobs.clear();
   memoryStore.jobs.forEach(j => storeIndices.jobs.set(j.id, j));
 }
@@ -44,14 +45,14 @@ export async function initDataStore(): Promise<void> {
     await fs.access(filePath);
     const raw = await fs.readFile(filePath, 'utf-8');
     const parsed = JSON.parse(raw) as Partial<DataStore>;
-    
+
     memoryStore = {
       mailboxes: parsed.mailboxes || [],
       jobs: parsed.jobs || [],
       sendLogs: parsed.sendLogs || [],
       healthLogs: parsed.healthLogs || []
     };
-    
+
     rebuildIndices();
     console.log(`Data store loaded from ${filePath}`);
   } catch {
@@ -70,24 +71,30 @@ async function seedDefaultMailboxes(): Promise<void> {
   const defaultEmails = [
     config.mailboxes.mail1.email,
     config.mailboxes.mail2.email,
-    config.mailboxes.mail3.email,
   ];
 
   let updated = false;
   for (const email of defaultEmails) {
     if (!memoryStore.mailboxes.some(m => m.email === email)) {
       const now = new Date().toISOString();
+
+      const result = await runHealthCheck(email);
+
+      // If score is below 60, auto-pause / mark as PENDING
+      const isPassing = result.score >= 60;
+      const status = isPassing ? MailboxStatus.ACTIVE : MailboxStatus.PENDING;
+
       // Using Provider.GMAIL for these
       const newMailbox: Mailbox = {
         id: `mailbox-${email.split('@')[0]}-${Math.random().toString(36).substr(2, 5)}`,
         email,
         provider: Provider.GMAIL,
-        status: MailboxStatus.ACTIVE,
+        status,
         dayNumber: 1,
         dailyTarget: 10, // default target
         stats: { sent: 0, received: 0, bounces: 0, opens: 0, replies: 0 },
         activity: [],
-        health: null,
+        health: result,
         warmupPairs: defaultEmails.filter(e => e !== email),
         createdAt: now,
         updatedAt: now,

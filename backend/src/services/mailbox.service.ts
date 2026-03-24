@@ -8,6 +8,7 @@ import {
 } from '../models/mailbox.model';
 import { HttpError } from '../middlewares/errorHandler';
 import { getDailyTarget } from '../warmup/warmup.algorithm';
+import { runHealthCheck } from '../health/healthChecker';
 
 function emptyStats(): MailboxStats {
   return { sent: 0, received: 0, bounces: 0, opens: 0, replies: 0 };
@@ -34,16 +35,23 @@ export async function createMailbox(
   if (existing) throw new HttpError(`Mailbox '${email}' already exists`, 409);
 
   const now = new Date().toISOString();
+
+  const result = await runHealthCheck(email);
+
+  // If score is below 60, auto-pause / mark as PENDING
+  const isPassing = result.score >= 60;
+  const status = isPassing ? MailboxStatus.ACTIVE : MailboxStatus.PENDING;
+
   const newMailbox: Mailbox = {
     id: uuidv4(),
     email,
     provider,
-    status: MailboxStatus.ACTIVE,
+    status,
     dayNumber: 1,
     dailyTarget: getDailyTarget(1, provider),
     stats: emptyStats(),
     activity: [],
-    health: null,
+    health: result,
     warmupPairs: [],
     createdAt: now,
     updatedAt: now,

@@ -5,6 +5,7 @@ import { Mail, ChevronDown, ChevronUp, Play, Pause, Activity } from 'lucide-reac
 import { cn } from '@/lib/utils';
 import { useState, useMemo } from 'react';
 import { useMailboxStatus, useMailboxRefreshHealth } from '@/api/mailbox';
+import SendDirectMailModal from './SendDirectMailModal';
 
 interface Props {
   mailboxes: Mailbox[];
@@ -19,6 +20,9 @@ export default function MailboxTable({ mailboxes, onRowClick }: Props) {
 
   const { mutateAsync: toggleMailboxStatus, isPending: isMailboxStatusPending } = useMailboxStatus();
   const { mutateAsync: refreshMailboxHealth, isPending: isRefreshMailboxHealthPending } = useMailboxRefreshHealth();
+
+  const [selectedMailbox, setSelectedMailbox] = useState<Mailbox | null>(null);
+  const [isSendMailModalOpen, setIsSendMailModalOpen] = useState(false);
 
   const handleSort = (field: SortField) => {
     if (sortField === field) setSortAsc(!sortAsc);
@@ -124,6 +128,13 @@ export default function MailboxTable({ mailboxes, onRowClick }: Props) {
                 <td className="px-6 py-4 text-right">
                   <div className="flex items-center justify-end gap-2" onClick={e => e.stopPropagation()}>
                     <button
+                      onClick={(e) => { e.stopPropagation(); setSelectedMailbox(m); setIsSendMailModalOpen(true); }}
+                      className="p-2.5 text-blue-600 bg-blue-50 rounded-xl hover:bg-blue-600 hover:text-white transition-all shadow-sm"
+                      title="Send Instant Mail"
+                    >
+                      <Mail className="w-4 h-4" />
+                    </button>
+                    <button
                       onClick={(e) => { e.stopPropagation(); refreshMailboxHealth({id: m.id}); }}
                       disabled={isRefreshMailboxHealthPending}
                       className="p-2.5 text-blue-600 bg-blue-50 rounded-xl hover:bg-blue-600 hover:text-white transition-all shadow-sm"
@@ -151,6 +162,14 @@ export default function MailboxTable({ mailboxes, onRowClick }: Props) {
           </tbody>
         </table>
       </div>
+
+      {selectedMailbox && (
+        <SendDirectMailModal
+          isOpen={isSendMailModalOpen}
+          onClose={() => { setIsSendMailModalOpen(false); setSelectedMailbox(null); }}
+          mailbox={selectedMailbox}
+        />
+      )}
     </div>
   );
 }

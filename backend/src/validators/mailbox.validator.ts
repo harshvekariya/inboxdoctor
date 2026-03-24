@@ -12,5 +12,13 @@ export const mailboxIdParamSchema = z.object({
   id: z.string().min(1, 'Mailbox ID is required'),
 });
 
+export const sendDirectEmailSchema = z.object({
+  toEmail: z.string().email('Invalid recipient email address'),
+  subject: z.string().optional(),
+  message: z.string().optional(),
+  useAI: z.boolean().optional().default(false),
+});
+
 export type CreateMailboxSchema = z.infer<typeof createMailboxSchema>;
 export type MailboxIdParamSchema = z.infer<typeof mailboxIdParamSchema>;
+export type SendDirectEmailSchema = z.infer<typeof sendDirectEmailSchema>;

@@ -1,11 +1,10 @@
 import { randomUUID } from 'crypto';
-import nodemailer from 'nodemailer';
 import { Job } from '../utils/jobQueue';
 import { writeStore, storeIndices } from '../utils/dataStore';
-import { generateWarmupEmail } from './aiEmail.service';
+// import { generateWarmupEmail } from './aiEmail.service';
 import { metrics } from '../utils/logger';
 import { getIO } from '../sockets/socket.server';
-import { config } from '../config/env';
+import { getTransporter } from '../utils/emailUtils';
 
 export interface SendEmailPayload {
   mailboxId: string;
@@ -26,29 +25,6 @@ export interface SendLog {
   error?: string;
 }
 
-/**
- * Gets the SMTP transporter for a specific email address from the config.
- */
-function getTransporter(email: string) {
-  const mailboxKeys = ['mail1', 'mail2', 'mail3'] as const;
-  const mailboxConfig = mailboxKeys
-    .map(key => config.mailboxes[key])
-    .find(m => m.email === email);
-
-  if (!mailboxConfig) {
-    throw new Error(`No credentials found for email: ${email}`);
-  }
-
-  return nodemailer.createTransport({
-    host: config.smtp.host,
-    port: config.smtp.port,
-    secure: config.smtp.secure,
-    auth: {
-      user: mailboxConfig.email,
-      pass: mailboxConfig.password,
-    },
-  });
-}
 
 /**
  * STEP 1 — Send Email Service
@@ -63,12 +39,14 @@ export async function sendEmail(job: Job<SendEmailPayload>): Promise<{ success: 
   }
 
   // Generate email content
-  const emailContent = await generateWarmupEmail({
-    dayNumber: sender.dayNumber,
-    fromEmail: sender.email,
-    toEmail: toEmail,
-    senderName: sender.email.split('@')[0],
-  });
+  const emailContent = {subject: "test queue"}
+
+  // const emailContent = await generateWarmupEmail({
+  //   dayNumber: sender.dayNumber,
+  //   fromEmail: sender.email,
+  //   toEmail: toEmail,
+  //   senderName: sender.email.split('@')[0],
+  // });
 
   let status: SendLog['status'] = 'sent';
   let errorMsg: string | undefined;
@@ -77,23 +55,23 @@ export async function sendEmail(job: Job<SendEmailPayload>): Promise<{ success: 
 
   try {
     const transporter = getTransporter(sender.email);
-    // console.log('=====test', transporter.isIdle());
+    console.log('=====test', transporter.isIdle());
     
     
-    // Send real email
-    const info = await transporter.sendMail({
-      from: `"${sender.email.split('@')[0]}" <${sender.email}>`,
-      to: toEmail,
-      subject: emailContent.subject,
-      text: emailContent.body,
-      // Custom header for easier tracking in IMAP
-      headers: {
-        'X-Warmup-ID': job.id,
-      }
-    });
+    // // Send real email
+    // const info = await transporter.sendMail({
+    //   from: `"${sender.email.split('@')[0]}" <${sender.email}>`,
+    //   to: toEmail,
+    //   subject: emailContent.subject,
+    //   text: emailContent.body,
+    //   // Custom header for easier tracking in IMAP
+    //   headers: {
+    //     'X-Warmup-ID': job.id,
+    //   }
+    // });
 
-    messageId = info.messageId;
-    console.log(`Email sent from ${sender.email} to ${toEmail}. Message-ID: ${messageId}`);
+    // messageId = info.messageId;
+    // console.log(`Email sent from ${sender.email} to ${toEmail}. Message-ID: ${messageId}`);
   } catch (err: any) {
     isSuccess = false;
     status = 'failed';

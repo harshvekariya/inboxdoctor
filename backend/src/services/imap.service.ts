@@ -4,6 +4,7 @@ import { config } from '../config/env';
 import { readStore, writeStore, storeIndices } from '../utils/dataStore';
 import { getIO } from '../sockets/socket.server';
 import { logger } from '../utils/logger';
+import { MailboxStatus } from '../models/mailbox.model';
 
 export class ImapService {
   /**
@@ -11,7 +12,7 @@ export class ImapService {
    */
   public async syncAllInboxes(): Promise<void> {
     const store = await readStore();
-    const mailboxes = store.mailboxes.filter(m => m.status === 'active');
+    const mailboxes = store.mailboxes.filter(m => m.status === MailboxStatus.ACTIVE);
 
     for (const mailbox of mailboxes) {
       try {
@@ -26,10 +27,14 @@ export class ImapService {
    * Syncs a single mailbox via IMAP.
    */
   private async syncMailbox(mailboxId: string, email: string): Promise<void> {
-    const mailboxKeys = ['mail1', 'mail2', 'mail3'] as const;
+    const mailboxKeys = ['mail1', 'mail2'] as const;
     const mailboxConfig = mailboxKeys
       .map(key => config.mailboxes[key])
       .find(m => m.email === email);
+    console.log({ mailboxId, email });
+
+
+    // const mailboxConfig = config.mailboxes['mail2'];
 
     if (!mailboxConfig) {
       logger.warn(`No IMAP credentials found for ${email}`);
@@ -45,56 +50,74 @@ export class ImapService {
         pass: mailboxConfig.password,
       },
       logger: false,
+
+      // Timeouts
+      connectionTimeout: 90000,
+      greetingTimeout: 16000,
+      socketTimeout: 300000,
+
+      // IDLE behavior
+      disableAutoIdle: false,
+      maxIdleTime: 300000,
+
+      // Extensions
+      disableCompression: false,
+      disableBinary: false,
+      qresync: false
     });
 
-    await client.connect();
+    client.on('exists', async ({ count }) => {
+      for await (const message of client.fetch({ seq: `${count || 1}:*` }, { source: true, envelope: true, headers: ['X-Warmup-ID'], })) {
+        console.log({ message });
 
-    try {
-      // Select INBOX
-      const lock = await client.getMailboxLock('INBOX');
-      try {
-        // Fetch recent messages (last 50 for performance)
         let newEmailsCount = 0;
         let newRepliesCount = 0;
 
-        for await (const message of client.fetch({ recent: true }, { source: true, envelope: true })) {
-          if (!message.source) continue;
-          
-          const parsed = await simpleParser(message.source);
-          const fromEmail = parsed.from?.value[0]?.address;
-          const subject = parsed.subject || '';
-          const msgId = parsed.messageId;
-          const inReplyTo = parsed.inReplyTo;
-          
-          logger.debug(`Processing IMAP message: ${subject} from ${fromEmail}`, { msgId });
-          
-          // Check if this email is from one of our warmup partners
-          const partnerEmails = [
-            config.mailboxes.mail1.email,
-            config.mailboxes.mail2.email,
-            config.mailboxes.mail3.email,
-          ].filter(e => e !== email);
+        console.log('======= IMAP Response sync', message);
+        if (!message.source) continue;
 
-          if (fromEmail && partnerEmails.includes(fromEmail)) {
-            // It's a warmup email!
-            newEmailsCount++;
+        const parsed = await simpleParser(message.source);
+        console.log('======= IMAP Response sync', parsed);
 
-            // If it's a reply (In-Reply-To or subject starts with Re:)
-            if (inReplyTo || subject.toLowerCase().startsWith('re:')) {
-               newRepliesCount++;
-            }
+        const fromEmail = parsed.from?.value[0]?.address;
+        const subject = parsed.subject || '';
+        const msgId = parsed.messageId;
+        const inReplyTo = parsed.inReplyTo;
+
+        logger.debug(`*****Processing IMAP message: ${subject} from ${fromEmail}`, { msgId });
+
+        // Check if this email is from one of our warmup partners
+        const partnerEmails = [
+          config.mailboxes.mail1.email,
+          config.mailboxes.mail2.email,
+        ].filter(e => e !== email);
+
+        if (fromEmail && partnerEmails.includes(fromEmail)) {
+          // It's a warmup email!
+          newEmailsCount++;
+
+          // If it's a reply (In-Reply-To or subject starts with Re:)
+          if (inReplyTo || subject.toLowerCase().startsWith('re:')) {
+            newRepliesCount++;
           }
         }
-
         if (newEmailsCount > 0 || newRepliesCount > 0) {
           await this.updateStats(mailboxId, newEmailsCount, newRepliesCount);
         }
-      } finally {
-        lock.release();
       }
-    } finally {
-      await client.logout();
-    }
+
+    })
+
+    client.on('close', () => {
+      console.log('============== IMAP Response close');
+    })
+
+    client.on('error', (error) => {
+      logger.error(`********* IMAP client error: ${error.message}`);
+    })
+
+    await client.connect();
+    await client.getMailboxLock('INBOX');
   }
 
   private async updateStats(mailboxId: string, received: number, replies: number): Promise<void> {
@@ -104,7 +127,7 @@ export class ImapService {
           const updatedStats = { ...m.stats };
           updatedStats.received += received;
           updatedStats.replies += replies;
-          
+
           // Update daily activity
           const today = new Date().toISOString().split('T')[0];
           const activity = [...m.activity];

@@ -75,7 +75,7 @@ export const useMailboxRefreshHealth = () => {
     },
     onSuccess: () => {
       success('Health check completed and refreshed');
-      queryClient.invalidateQueries({ queryKey: mailboxQueryKeyMap.mailboxes() });
+      // queryClient.invalidateQueries({ queryKey: mailboxQueryKeyMap.mailboxes() });
     },
     onError: () => {
       error('Failed to refresh health check currently');
@@ -86,9 +86,9 @@ export const useMailboxRefreshHealth = () => {
 export const useCreateMailbox = () =>{
   const queryClient = useQueryClient();
   return useMutation({
-    mutationKey: mailboxQueryKeyMap.mailboxes(),
+    mutationKey: ['create-mailbox'],
     mutationFn: async (data: {email: string; provider: string}) => {
-      const response = await axiosPost(API_BASE_PATH, {data });
+      const response = await axiosPost(API_BASE_PATH, { data });
       return response.data;
     },
     onSuccess: () => {
@@ -96,3 +96,30 @@ export const useCreateMailbox = () =>{
     },
   })
 }
+
+export const useSendDirectEmail = () => {
+  const { success, error } = useToast();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: { 
+      mailboxId: string; 
+      toEmail: string; 
+      subject?: string; 
+      message?: string; 
+      useAI?: boolean 
+    }) => {
+      const { mailboxId, ...payload } = data;
+      const response = await axiosPost(`${API_BASE_PATH}/${mailboxId}/send-direct`, { data: payload });
+      return response.data;
+    },
+    onSuccess: () => {
+      success('Email sent successfully');
+      queryClient.invalidateQueries({ queryKey: mailboxQueryKeyMap.mailboxes() });
+    },
+    onError: (err: any) => {
+      const message = err.response?.data?.message || 'Failed to send email';
+      error(message);
+    }
+  });
+};

@@ -37,17 +37,17 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 
     // Listeners for invalidation / cache updates
     socketInstance.on('mailboxUpdated', (updatedMailbox: Mailbox) => {
-      queryClient.setQueryData<AxiosResponse<ApiResponse<Mailbox[]>>>(mailboxQueryKeyMap.mailboxes(), (old) => {
-        if (!old) return old;
-        return old?.data?.data?.map((m) => (m.id === updatedMailbox.id ? updatedMailbox : m));
-      });
+      // queryClient.setQueryData<AxiosResponse<ApiResponse<Mailbox[]>>>(mailboxQueryKeyMap.mailboxes(), (old) => {
+      //   if (!old?.data?.data) return undefined;
+      //   return old?.data?.data?.map((m) => (m.id === updatedMailbox.id ? updatedMailbox : m));
+      // });
     });
 
     socketInstance.on('healthUpdated', ({ mailboxId, health }: { mailboxId: string; health: HealthSnapshot }) => {
-      queryClient.setQueryData<AxiosResponse<ApiResponse<Mailbox[]>>>(mailboxQueryKeyMap.mailboxes(), (old) => {
-        if (!old) return old;
-        return old?.data?.data?.map((m) => (m.id === mailboxId ? { ...m, health } : m));
-      });
+      // queryClient.setQueryData<AxiosResponse<ApiResponse<Mailbox[]>>>(mailboxQueryKeyMap.mailboxes(), (old) => {
+      //   if (!old?.data?.data) return undefined;
+      //   return old?.data?.data?.map((m) => (m.id === mailboxId ? { ...m, health } : m));
+      // });
     });
 
     socketInstance.on('scheduleUpdated', () => {

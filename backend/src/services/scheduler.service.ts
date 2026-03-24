@@ -10,7 +10,7 @@ import { emitScheduleUpdated } from '../sockets/socket.server';
  */
 export class SchedulerService {
   private intervalId: NodeJS.Timeout | null = null;
-  
+
   // For demo purposes, we run the "daily" check every 5 minutes
   private readonly CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -18,18 +18,18 @@ export class SchedulerService {
     if (this.intervalId) return;
 
     logger.info(`Scheduler Service started. Checking for new jobs every ${this.CHECK_INTERVAL_MS / 1000}s`);
-    
+
     // Initial run
     this.runDailyWarmupTask();
     this.runImapSyncTask();
-    
+
     this.intervalId = setInterval(() => {
       this.runDailyWarmupTask();
       this.runImapSyncTask();
     }, this.CHECK_INTERVAL_MS);
   }
 
-  private async runImapSyncTask(): Promise<void> {
+  public async runImapSyncTask(): Promise<void> {
     try {
       const { imapService } = await import('./imap.service');
       logger.info('Running IMAP sync task...');
@@ -50,9 +50,9 @@ export class SchedulerService {
     try {
       const store = await readStore();
       const now = new Date();
-      
+
       logger.info('Running daily warmup scheduling task...', { mailboxCount: store.mailboxes.length });
-      
+
       const dayPool = scheduleDayPool(store.mailboxes, now);
       if (dayPool.sends.length === 0) {
         logger.info('No warmup emails to schedule today.');
@@ -66,7 +66,7 @@ export class SchedulerService {
 
         // Calculate delay from now until scheduled time
         const delayMs = Math.max(0, send.scheduledAt.getTime() - now.getTime());
-        
+
         const jobId = await jobQueue.add('sendEmailJob', {
           mailboxId: sender.id,
           toEmail: send.toEmail,
@@ -79,7 +79,7 @@ export class SchedulerService {
       }
 
       logger.info(`Successfully scheduled ${scheduledCount} warmup jobs into the queue.`);
-      
+
       // Update mailbox dayNumber if needed (simplified for simulation: increment if jobs were created)
       if (scheduledCount > 0) {
         await writeStore((prev) => ({

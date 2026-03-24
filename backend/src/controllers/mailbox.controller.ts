@@ -3,6 +3,7 @@ import * as MailboxService from '../services/mailbox.service';
 import {
   createMailboxSchema,
   mailboxIdParamSchema,
+  sendDirectEmailSchema,
 } from '../validators/mailbox.validator';
 import { successResponse } from '../types/api.types';
 
@@ -85,6 +86,27 @@ export async function getWarmupReport(
     const { generateWarmupReport } = await import('../services/warmupReport.service');
     const report = await generateWarmupReport(id);
     res.json(successResponse(report));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function sendDirectEmail(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { id: mailboxId } = mailboxIdParamSchema.parse(req.params);
+    const payload = sendDirectEmailSchema.parse(req.body);
+
+    const { sendDirectEmail: sendDirectEmailService } = await import('../services/email/sendDirectEmail.service');
+    const result = await sendDirectEmailService({
+      mailboxId,
+      ...payload,
+    });
+
+    res.json(successResponse(result, 'Email sent successfully'));
   } catch (err) {
     next(err);
   }
